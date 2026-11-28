@@ -86,6 +86,7 @@ nav:
       - OSM to GPX: osm2favorites.md
       - Extracting Data: dbextract.md
       - Egress: egress.md
+      - Conflate Buildings: conflateBuildings.md
   - Data Conversion:
       - Data Formats: formats.md
       - MVUM: mvum.md

@@ -6,10 +6,10 @@ Google.
 
 ## Preparing The Data
 
-When conflating using GeoJson files, there are issues with the data
-extract size which cause performance issues. Conflation is a brute
-force algorythm. OpenStreetMap data for an entire state is available
-from
+When conflating using GeoJson files, there can be issues with the size
+of the data extract size, causes performance issues. Conflation is a
+brute force algorythm. OpenStreetMap data for an entire state is
+available from
 [GeoFabrik](https://download.geofabrik.de/north-america/us.html). Building
 footprints are available from the Overture Foundation, Microsoft, and
 Google. I've been working with county sized datasets, which seems to
@@ -48,22 +48,42 @@ if they have an address, that is added to the building tags.
 conflateBuildings.py  -v -a Colorado/Buildings/addr-JeffersonCounty.geojson  -f /tmp/new-buildings.geojson
 ```
 
+### Address Datasets
+
+There are several sources of address data. i usually prefer county
+supplied data when possible, as it's the most up to date. Some states,
+like Colorado have a statewide dataset. My local county, and a few
+others in Colorado have publically available address datasets you can
+download.
+
+When I compared the Colorado statewide schema with the one my county
+uses, the main difference is the field names. The *conflateBuildings.py*
+program uses a YAML config file to specify the field names for the
+difference datasets. both of these have the housenumber and street in
+two separate fields, as well as one field of the full address. the
+street names in both use abbreviations, and OpenStreetMap prefers the
+full version. These are converted using a YAML config file
+*abbreviations.yaml*. All of the values to convert come from actual
+data.
+
+There is also the [National Address
+Database](https://www.transportation.gov/gis/national-address-database),
+which is huge. This dataset doesn't have a fullname field, but does
+have the two fields for housenumber and street name.
+
 ### Usage
 
 ```
-usage: conflateDB [-h] [-v] [-f FOOTPRINTS] [-o OSMDATA] [-a ADDRESSES] [-b BOUNDARY]
+usage: conflateDB [-h] [-v] [-f FOOTPRINTS] [-o OSMDATA] [-a ADDRESSES] [-y YAML] [-b BOUNDARY]
 
 This program conflates external data with existing features from OSM.
 
 options:
-  -h, --help            show this help message and exit
-  -v, --verbose         verbose output
-  -f, --footprints FOOTPRINTS
-                        Building footpints data Source
-  -o, --osmdata OSMDATA
-                        OpenStreetMap data Source
-  -a, --addresses ADDRESSES
-                        Address data Source
-  -b, --boundary BOUNDARY
-                        Boundary polygon to limit the data size
+  -h, --help                   show this help message and exit
+  -v, --verbose                verbose output
+  -f, --footprints FOOTPRINTS  Building footpints data Source
+  -o, --osmdata OSMDATA        OpenStreetMap data Source
+  -a, --addresses ADDRESSES    Address data Source
+  -y, --yaml YAML              YAML config file for address datasets
+  -b, --boundary BOUNDARY      Boundary MultiPolygon to limit the data size
 ```

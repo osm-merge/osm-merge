@@ -47,12 +47,12 @@ cores = info["count"]
 
 
 class ConflateBuildings(DBExtract):
-    def __init__(
-        self,
-        uri: str = None,
-        blduri: str = None,
-    ):
-        """This class conflates data that has been imported into a postgres
+    def __init__(self,
+                uri: str = None,
+                blduri: str = None,
+                ):
+        """
+        This class conflates data that has been imported into a postgres
         database using the osm-rawdata schema.
 
         Args:
@@ -117,10 +117,10 @@ class ConflateBuildings(DBExtract):
         return self.aoi
 
     def merge_address(self,
-                       addresses: str,
-                       footfile: str,
-                       yaml: list,
-                        ):
+                      addresses: str,
+                      footfile: str,
+                      yaml: list,
+                      ) -> FeatureCollection:
         """
         Conflate two geoJson files.
 
@@ -160,10 +160,8 @@ class ConflateBuildings(DBExtract):
             buildings.append(Feature(properties = props, geometry = shape(feature["geometry"])))
 
         fc = FeatureCollection(buildings)
-        outfile = "merged_buildings.geojson"    
-        file = open(outfile, "w")
-        geojson.dump(fc, file, indent=4)
-        log.info(f"Wrote {outfile}")
+
+        return fc
 
     def conflate_files(self,
                        osmfile: str,
@@ -237,7 +235,8 @@ def main():
     parser.add_argument("-y", "--yaml",  help="YAML config file for address datasets")
     parser.add_argument("-b", "--boundary", help="Boundary polygon to limit the data size")
     # parser.add_argument("-g", "--geo", help="import GeoJson into database for conflation")
-    # parser.add_argument("-o", "--outfile", help="Post conflation output file")
+    parser.add_argument("-u", "--outfile", default="merged_buildings.geojson",
+                            help="Post conflation output file")
 
     # Need at least one operation
     if len(argv) == 1:
@@ -269,7 +268,10 @@ def main():
         aoiwkt = cdb.load_aoi(args.boundary)
 
     if args.addresses:
-        cdb.merge_address(args.addresses, args.footprints, config.yaml)
+        fc = cdb.merge_address(args.addresses, args.footprints, config.yaml)
+        file = open(args.outfile, "w")
+        geojson.dump(fc, file, indent=4)
+        log.info(f"Wrote {args.outfile}")
 
     if args.osmdata:
         cdb.conflate_files(args.osmdata, args.footprints)

@@ -27,4 +27,7 @@ all: $(FILES)
 %.xml: %.xlsx
 	-xls2xform $<
 
+clean:
+	@rm -fr *.xls*
+
 SUFFIXES: .xlsx .yaml .xml

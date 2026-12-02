@@ -32,16 +32,28 @@ AC_DISABLE_STATIC
 LT_INIT
 LT_LANG([C++])
 
-AX_BOOST_BASE(1.69)
-AX_BOOST_IOSTREAMS
-AX_BOOST_SYSTEM
-AX_BOOST_FILESYSTEM
-AX_BOOST_THREAD
-AX_BOOST_LOG
-AX_BOOST_LOG_SETUP
-AX_BOOST_PROGRAM_OPTIONS
-AX_BOOST_JSON
+AC_ARG_ENABLE(boost,
+  AS_HELP_STRING([--enable-boost], [Enable using the Boost libraries (default=no)
+]),
+  [case "${enableval}" in
+     yes) boost=yes ;;
+     no)  boost=no ;;
+     *)   AC_MSG_ERROR([bad value ${enableval} for enable-boost option]) ;;
+   esac], boost=no
+)
+AM_CONDITIONAL([BOOST], [ test x"${boost}" = x"yes" ])
+if test x"${boost}" = x"yes"; then
+  AX_BOOST_BASE(1.69)
+  AX_BOOST_IOSTREAMS
+  AX_BOOST_SYSTEM
+  AX_BOOST_FILESYSTEM
+  AX_BOOST_THREAD
+  AX_BOOST_LOG
+  AX_BOOST_LOG_SETUP
+  AX_BOOST_PROGRAM_OPTIONS
+  AX_BOOST_JSON
 dnl C_LANG_POP(C++)
+fi
 
 dnl libboost has a dependency on GDAL
 CPPFLAGS+=" $(pkg-config --cflags gdal)"
@@ -95,7 +107,10 @@ AC_CHECK_FILE([/usr/lib64/libosmpbf.so], [has_osmpbf=yes], [has_osmpbf=yes])
 if test "${has_osmpbf}" == "yes"; then
    LIBS+=" -losmpbf"
 else
-  AC_MSG_ERROR([You need to install libosmpbf!])
+  AC_CHECK_FILE([/usr/lib/x86_64-linux-gnu/libosmpbf.so], [has_osmpbf=yes], [has_osmpbf=yes])
+  if test "${has_osmpbf}" == "yes"; then
+    AC_MSG_ERROR([You need to install libosmpbf!])
+   fi
 fi
 AC_CHECK_FILE([/usr/lib64/libprotobuf.so], [has_protobuf=yes], [has_protobuf=yes])
 if test "${has_protobuf}" == "yes"; then

@@ -62,10 +62,6 @@ class ConflateBuildings(DBExtract):
         Returns:
             (ConflateBuildings): An instance of this object
         """
-        # if blduri:
-        #     self.blddb = DBExtract(blduri)
-
-        self.abbrevs = dict()
         self.boundary = None
         self.filter = list()
         if uri:
@@ -127,7 +123,10 @@ class ConflateBuildings(DBExtract):
         Args:
             addressses (str): Colorado address data
             footfile (str): building footprints
-            config (dict) Conversion data for address parsing
+            yaml (list) Conversion data for address parsing
+
+        Returns:
+            (list): the features
         """
         addrs = gpd.read_file(addresses)
         foot = gpd.read_file(footfile)
@@ -159,29 +158,27 @@ class ConflateBuildings(DBExtract):
             props = {"addr:housenumber": number, "addr:street": self.expand_name(street), "building": "yes"}
             buildings.append(Feature(properties = props, geometry = shape(feature["geometry"])))
 
-        fc = FeatureCollection(buildings)
+        return FeatureCollection(buildings)
 
-        return fc
+    # def conflate_files(self,
+    #                    osmfile: str,
+    #                    footfile: str,
+    #                        ):
+    #     """
+    #     Conflate two geoJson files.
 
-    def conflate_files(self,
-                       osmfile: str,
-                       footfile: str,
-                           ):
-        """
-        Conflate two geoJson files.
-
-        Args:
-            osmfile (str): OSM building data extract
-            footfile (str): Building footprints
-        """
-        osm = gpd.read_file(osmfile)
-        foot = gpd.read_file(footfile)
-        foot['savedindex']= foot.index #Save the index values as a new column
-        #Find the polygons that intersect. Keep savedindex as a series
-        intersecting = osm.sjoin(foot, how='inner')['savedindex']
-        #Filter away these, "savedindex is not in intersecting"
-        foot = foot[~foot.savedindex.isin(intersecting)]
-        foot.to_file(r'new-buildings.geojson')
+    #     Args:
+    #         osmfile (str): OSM building data extract
+    #         footfile (str): Building footprints
+    #     """
+    #     osm = gpd.read_file(osmfile)
+    #     foot = gpd.read_file(footfile)
+    #     foot['savedindex']= foot.index #Save the index values as a new column
+    #     #Find the polygons that intersect. Keep savedindex as a series
+    #     intersecting = osm.sjoin(foot, how='inner')['savedindex']
+    #     #Filter away these, "savedindex is not in intersecting"
+    #     foot = foot[~foot.savedindex.isin(intersecting)]
+    #     foot.to_file(r'new-buildings.geojson')
 
     def expand_name (self,
                     fullname : str,
@@ -275,22 +272,6 @@ def main():
 
     if args.osmdata:
         cdb.conflate_files(args.osmdata, args.footprints)
-
-        # cdb.create_tables()
-    # cdb.overlapDB(args.osmuri)
-    # features = cdb.getDuplicates()
-
-    # FIXME: These are only for debugging
-    # file = open("foo.geojson", "w")
-    # geojson.dump(features, file)
-    # log.info("Wrote foo.geojson for duplicates")
-
-    # cdb.cleanDuplicates()
-    # features = cdb.getNew()
-    # file = open("bar.geojson", "w")
-    # geojson.dump(features, file)
-
-    # log.info("Wrote bar.geojson for new buildings")
 
 if __name__ == "__main__":
     """This is just a hook so this file can be run standlone during development."""

@@ -55,7 +55,7 @@ import math
 from shapely import buffer
 
 
-class DistanceAddrs(DBExtract):
+class RouteAddrs(DBExtract):
     def __init__(self,
                  osmuri: str,
                  routing: str,
@@ -68,7 +68,7 @@ class DistanceAddrs(DBExtract):
             routing (str): The PGRoutinh database to use
 
         Returns:
-            DistanceAddrs: An instance of this class
+            RouteAddrs: An instance of this class
         """
         self.curs = None
         self.db = None
@@ -440,7 +440,7 @@ for each address in the AOI.
             stream=sys.stdout,
         )
 
-    db = DistanceAddrs(args.osmuri, args.routedb)
+    db = RouteAddrs(args.osmuri, args.routedb)
 
     # Make a temporary view to reduce the data size
     if args.boundary:

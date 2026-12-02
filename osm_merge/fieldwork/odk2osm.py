@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-# Copyright (c) 2021, 2022, 2023, 2024, 2025 OpenStreetMap US
+# Copyright (c) 2021, 2022, 2023, 2024, 2025, 2026 OpenStreetMap US
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU Affero General Public License as
@@ -26,13 +26,15 @@ import magic
 from osm_merge.fieldwork.parsers import ODKParsers
 from osm_merge.osmfile import OsmFile
 from osm_merge.yamlfile import YamlFile
+from geojson import Feature, FeatureCollection
+import geojson
 
 # Instantiate logger
 log = logging.getLogger(__name__)
 
-
 def main():
-    """This is a program that reads in the ODK Instance file, which is in XML,
+    """
+    This is a program that reads in the ODK Instance file, which is in XML,
     and converts it to an OSM XML file so it can be viewed in an editor.
     """
     parser = argparse.ArgumentParser(description="Convert ODK XML instance file to OSM XML format")
@@ -56,8 +58,8 @@ def main():
     toplevel = Path(args.infile)
     odk = ODKParsers(args.yaml)
     result = magic.from_file(args.xlsfile)
-    print(f"MAGIC: {args.xlsfile} is {result}")
-    if result[:18] == "Composite Document":
+    # print(f"MAGIC: {args.xlsfile} is {result}")
+    if result[:18] == "Composite Document" or result[:20] == "Microsoft Excel 2007":
         odk.parseXLS(args.xlsfile)
     elif result[:3] == "XML":
         logging.error(f"XML files aren't supported!")
@@ -69,24 +71,19 @@ def main():
     # It's a wildcard, used for XML instance files
     if args.infile.find("*") >= 0:
         log.debug(f"Parsing multiple ODK XML files {args.infile}")
-        toplevel = Path(args.infile[:-1])
-        for dirs in glob.glob(args.infile):
-            xml = os.listdir(dirs)
-            full = os.path.join(dirs, xml[0])
-            xmlfiles.append(full)
-        for infile in xmlfiles:
+        for infile in glob.glob(f"{args.infile}/*.xml", recursive=True):
             entry = odk.XMLparser(infile)
             # entry = odk.createEntry(tmp[0])
             data.append(entry)
-    elif toplevel.suffix == ".xml":
-        # It's an instance file from ODK Collect
-        log.debug(f"Parsing ODK XML files {args.infile}")
-        # There is always only one XML file per infile
-        full = os.path.join(toplevel, os.path.basename(toplevel))
-        xmlfiles.append(full + ".xml")
-        tmp = odk.XMLparser(args.infile)
-        # entry = odk.createEntry(tmp)
-        data.append(entry)
+    # elif toplevel.suffix == ".xml":
+    #     # It's an instance file from ODK Collect
+    #     log.debug(f"Parsing ODK XML files {args.infile}")
+    #     # There is always only one XML file per infile
+    #     full = os.path.join(toplevel, os.path.basename(toplevel))
+    #     xmlfiles.append(full + ".xml")
+    #     tmp = odk.XMLparser(args.infile)
+    #     # entry = odk.createEntry(tmp)
+    #     data.append(entry)
     elif toplevel.suffix == ".csv":
         log.debug(f"Parsing csv files {args.infile}")
         for entry in odk.CSVparser(args.infile):
@@ -97,8 +94,15 @@ def main():
             data.append(entry)
 
     # Write the data
-    osm = OsmFile()
-    osm.writeOSM(data, args.outfile)
+    path = Path(args.outfile)
+    if path.suffix == ".osm":
+        osm = OsmFile()
+        osm.writeOSM(data, args.outfile)
+    elif path.suffix == ".geojson":
+        fc = FeatureCollection(data)
+        file =  open(args.outfile, "w")
+        geojson.dumps(fc, file, indent=4)
+
     log.info(f"Wrote {args.outfile}")
 
 if __name__ == "__main__":

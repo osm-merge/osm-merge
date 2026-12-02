@@ -118,8 +118,9 @@ class BLM(object):
         highways = list()
         suffix = str()
         config = self.yaml.getEntries()
+
         for entry in data["features"]:
-            spin.next()
+            # spin.next()
             props = {"operator": "BLM", "highway": "track"}
             geom = entry["geometry"]
             id = 0
@@ -134,7 +135,6 @@ class BLM(object):
                 if len(value.strip()) == 0:
                     continue
                 if key == "PLAN_MODE_TRNSPRT":
-                    # # breakpoint()
                     if value == "Non-Mechanized":
                         props["highway"] ="path"
                     elif value == "Motorized":
@@ -144,7 +144,8 @@ class BLM(object):
                 # log.debug(f"{key} = \'{value}\'")
                 if type(config["tags"][key]) == dict:
                     tags = self.parse_values(value, config["tags"][key])
-                    props.update(tags)
+                    if len(tags) > 0:
+                        props.update(tags)
                     # continue
                 elif type(config["tags"][key]) == str:
                     # breakpoint()
@@ -156,7 +157,7 @@ class BLM(object):
                             break
                     # continue
 
-                if value.lower() == "unnamed" or value is None:
+                if value.lower() == "unnamed":
                     continue
                 if config["tags"][key] == "ref":
                     if "BLM" in value:
@@ -230,7 +231,7 @@ class BLM(object):
                     if props["name"].find("Trail") > 0:
                         props["highway"] = "path"
                     else:
-                        props["highway"] = "unclassified"
+                        props["highway"] = "track"
                 simple = shapely.simplify(shape(geom), tolerance=0.0001) # preserve_topology=True
                 # Short roads may get simplified down to a single node.
                 # In that case, use the original geometry.
@@ -238,7 +239,7 @@ class BLM(object):
                     highways.append(Feature(geometry=geom, properties=props))
                 else:
                     highways.append(Feature(geometry=simple, properties=props))
-                print(props)
+                # print(props)
 
         return FeatureCollection(highways)
     

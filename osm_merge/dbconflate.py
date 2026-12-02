@@ -58,8 +58,9 @@ class DBConflate(DBExtract):
             (DBConflate): An instance of this object
         """
 
-    def create_tables(self,
-                    ):
+    def create_tables(self):
+        """
+        """
         # Create the tables
         # sql = "CREATE EXTENSION postgis;"
         # result = self.curs.execute(sql)
@@ -108,17 +109,17 @@ class DBConflate(DBExtract):
 
         return False
 
-    def addSourceFilter(
-        self,
-        source: str,
-    ):
-        """Add to a list of suspect bad source datasets"""
+    def addSourceFilter(self,
+                        source: str,
+                        ):
+        """
+        Add to a list of suspect bad source datasets
+        """
         self.filter.append(source)
 
-    def overlapDB(
-        self,
-        dburi: str,
-    ):
+    def overlapDB(self,
+                dburi: str,
+                ):
         """
         Conflate buildings where all the data is in the same postgres database
         using the osm-rawdata schema.
@@ -189,10 +190,9 @@ class DBConflate(DBExtract):
         log.debug(f"{len(features)} new features found")
         return FeatureCollection(features)
 
-    def findHighway(
-        self,
-        feature: Feature,
-    ):
+    def findHighway(self,
+                    feature: Feature,
+                    ):
         """Find the nearest highway to a feature
 
         Args:
@@ -228,4 +228,3 @@ class DBConflate(DBExtract):
 
         log.debug(f"{len(features)} duplicate features found")
         return FeatureCollection(features)
-

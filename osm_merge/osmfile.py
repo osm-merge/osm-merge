@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-# Copyright (c) 2021, 2022, 2023, 2024 OpenStreetMap US
+# Copyright (c) 2021, 2022, 2023, 2024, 2025, 2026 OpenStreetMap US
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU Affero General Public License as
@@ -22,7 +22,8 @@ import sys
 from datetime import datetime
 from sys import argv
 import html
-from geojson import Point, Feature, FeatureCollection, dump, Polygon, load, LineString
+from geojson import Feature, FeatureCollection, dumps, loads
+from geojson.geometry import Point, Polygon, LineString
 import geojson
 import xmltodict
 from progress.bar import Bar, PixelBar
@@ -30,7 +31,6 @@ from shapely.geometry import Polygon, shape
 
 # Instantiate logger
 log = logging.getLogger(__name__)
-
 
 class OsmFile(object):
     """OSM File output."""
@@ -267,9 +267,9 @@ class OsmFile(object):
             # print(entry)
             # out = str()
             # GeoJson input files have a geometry.
-            if entry["geometry"] ["type"] == Point:
-                item["attrs"]["lon"] = entry["geometry"]["coordinates"][0][0]
-                item["attrs"]["lat"] = entry["geometry"]["coordinates"][0][1]
+            if gtype == "Point":
+                item["attrs"]["lon"] = entry["geometry"]["coordinates"][0]
+                item["attrs"]["lat"] = entry["geometry"]["coordinates"][1]
                 ways += self.createNode(item, True) + '\n'
                 # else:
                 #     refnodes, refs = self.geom_to_nodes(entry)

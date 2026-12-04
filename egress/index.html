@@ -16,18 +16,18 @@
         <link rel="prev" href="../dbextract/">
       
       
-        <link rel="next" href="../formats/">
+        <link rel="next" href="../conflateBuildings/">
       
       
         
       
       
       <link rel="icon" href="../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.1">
     
     
       
-        <title>Egress - osm-merge</title>
+        <title>Emergency Egress - osm-merge</title>
       
     
     
@@ -115,7 +115,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Egress
+              Emergency Egress
             
           </span>
         </div>
@@ -991,7 +991,7 @@
   <span class="md-ellipsis">
     
   
-    Egress
+    Emergency Egress
   
 
     
@@ -1009,7 +1009,7 @@
   <span class="md-ellipsis">
     
   
-    Egress
+    Emergency Egress
   
 
     
@@ -1062,6 +1062,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../conflateBuildings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conflate Buildings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1942,7 +1970,6 @@ state I plan to analyze from
 by creating the database and installing the two extensions we'll need.</p>
 <div class="highlight"><pre><span></span><code><span class="w">    </span><span class="n">createdb</span><span class="w"> </span><span class="n">colorado</span>
 <span class="w">    </span><span class="n">psql</span><span class="w"> </span><span class="o">-</span><span class="n">c</span><span class="w"> </span><span class="s">&quot;CREATE EXTENSION postgis&quot;</span>
-<span class="w">    </span><span class="n">psql</span><span class="w"> </span><span class="o">-</span><span class="n">c</span><span class="w"> </span><span class="s">&quot;CREATE EXTENSION pgrouting&quot;</span>
 </code></pre></div>
 <p>Once the database is created, then the OSM file needs to be
 imported. I use the <strong>importer</strong> utility program in the 

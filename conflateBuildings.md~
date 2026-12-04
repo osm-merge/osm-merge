@@ -1,0 +1,19 @@
+
+
+'''
+usage: conflateDB [-h] [-v] [-f FOOTPRINTS] [-o OSMDATA] [-a ADDRESSES] [-b BOUNDARY]
+
+This program conflates external data with existing features from OSM.
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         verbose output
+  -f, --footprints FOOTPRINTS
+                        Building footpints data Source
+  -o, --osmdata OSMDATA
+                        OpenStreetMap data Source
+  -a, --addresses ADDRESSES
+                        Address data Source
+  -b, --boundary BOUNDARY
+                        Boundary polygon to limit the data size
+'''

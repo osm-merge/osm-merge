@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.1">
     
     
       
@@ -980,7 +980,35 @@
   <span class="md-ellipsis">
     
   
-    Egress
+    Emergency Egress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../conflateBuildings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conflate Buildings
   
 
     
@@ -1945,8 +1973,7 @@ and converts it to an OSM XML file so it can be viewed in an editor.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>osm_merge/fieldwork/odk2osm.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 34</span>
-<span class="normal"> 35</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 35</span>
 <span class="normal"> 36</span>
 <span class="normal"> 37</span>
 <span class="normal"> 38</span>
@@ -2013,8 +2040,13 @@ and converts it to an OSM XML file so it can be viewed in an editor.</p>
 <span class="normal"> 99</span>
 <span class="normal">100</span>
 <span class="normal">101</span>
-<span class="normal">102</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;This is a program that reads in the ODK Instance file, which is in XML,</span>
+<span class="normal">102</span>
+<span class="normal">103</span>
+<span class="normal">104</span>
+<span class="normal">105</span>
+<span class="normal">106</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    This is a program that reads in the ODK Instance file, which is in XML,</span>
 <span class="sd">    and converts it to an OSM XML file so it can be viewed in an editor.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">&quot;Convert ODK XML instance file to OSM XML format&quot;</span><span class="p">)</span>
@@ -2038,8 +2070,8 @@ and converts it to an OSM XML file so it can be viewed in an editor.</p>
     <span class="n">toplevel</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="p">)</span>
     <span class="n">odk</span> <span class="o">=</span> <span class="n">ODKParsers</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">yaml</span><span class="p">)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">magic</span><span class="o">.</span><span class="n">from_file</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">xlsfile</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;MAGIC: </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">xlsfile</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">result</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">result</span><span class="p">[:</span><span class="mi">18</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;Composite Document&quot;</span><span class="p">:</span>
+    <span class="c1"># print(f&quot;MAGIC: {args.xlsfile} is {result}&quot;)</span>
+    <span class="k">if</span> <span class="n">result</span><span class="p">[:</span><span class="mi">18</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;Composite Document&quot;</span> <span class="ow">or</span> <span class="n">result</span><span class="p">[:</span><span class="mi">20</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;Microsoft Excel 2007&quot;</span><span class="p">:</span>
         <span class="n">odk</span><span class="o">.</span><span class="n">parseXLS</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">xlsfile</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">result</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;XML&quot;</span><span class="p">:</span>
         <span class="n">logging</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;XML files aren&#39;t supported!&quot;</span><span class="p">)</span>
@@ -2051,24 +2083,19 @@ and converts it to an OSM XML file so it can be viewed in an editor.</p>
     <span class="c1"># It&#39;s a wildcard, used for XML instance files</span>
     <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;*&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Parsing multiple ODK XML files </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="n">toplevel</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-        <span class="k">for</span> <span class="n">dirs</span> <span class="ow">in</span> <span class="n">glob</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="p">):</span>
-            <span class="n">xml</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">dirs</span><span class="p">)</span>
-            <span class="n">full</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">dirs</span><span class="p">,</span> <span class="n">xml</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-            <span class="n">xmlfiles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">full</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">infile</span> <span class="ow">in</span> <span class="n">xmlfiles</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">infile</span> <span class="ow">in</span> <span class="n">glob</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="si">}</span><span class="s2">/*.xml&quot;</span><span class="p">,</span> <span class="n">recursive</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
             <span class="n">entry</span> <span class="o">=</span> <span class="n">odk</span><span class="o">.</span><span class="n">XMLparser</span><span class="p">(</span><span class="n">infile</span><span class="p">)</span>
             <span class="c1"># entry = odk.createEntry(tmp[0])</span>
             <span class="n">data</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">toplevel</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.xml&quot;</span><span class="p">:</span>
-        <span class="c1"># It&#39;s an instance file from ODK Collect</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Parsing ODK XML files </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="c1"># There is always only one XML file per infile</span>
-        <span class="n">full</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">toplevel</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">toplevel</span><span class="p">))</span>
-        <span class="n">xmlfiles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">full</span> <span class="o">+</span> <span class="s2">&quot;.xml&quot;</span><span class="p">)</span>
-        <span class="n">tmp</span> <span class="o">=</span> <span class="n">odk</span><span class="o">.</span><span class="n">XMLparser</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="p">)</span>
-        <span class="c1"># entry = odk.createEntry(tmp)</span>
-        <span class="n">data</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+    <span class="c1"># elif toplevel.suffix == &quot;.xml&quot;:</span>
+    <span class="c1">#     # It&#39;s an instance file from ODK Collect</span>
+    <span class="c1">#     log.debug(f&quot;Parsing ODK XML files {args.infile}&quot;)</span>
+    <span class="c1">#     # There is always only one XML file per infile</span>
+    <span class="c1">#     full = os.path.join(toplevel, os.path.basename(toplevel))</span>
+    <span class="c1">#     xmlfiles.append(full + &quot;.xml&quot;)</span>
+    <span class="c1">#     tmp = odk.XMLparser(args.infile)</span>
+    <span class="c1">#     # entry = odk.createEntry(tmp)</span>
+    <span class="c1">#     data.append(entry)</span>
     <span class="k">elif</span> <span class="n">toplevel</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.csv&quot;</span><span class="p">:</span>
         <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Parsing csv files </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">odk</span><span class="o">.</span><span class="n">CSVparser</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">infile</span><span class="p">):</span>
@@ -2079,8 +2106,15 @@ and converts it to an OSM XML file so it can be viewed in an editor.</p>
             <span class="n">data</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
 
     <span class="c1"># Write the data</span>
-    <span class="n">osm</span> <span class="o">=</span> <span class="n">OsmFile</span><span class="p">()</span>
-    <span class="n">osm</span><span class="o">.</span><span class="n">writeOSM</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">outfile</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">outfile</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.osm&quot;</span><span class="p">:</span>
+        <span class="n">osm</span> <span class="o">=</span> <span class="n">OsmFile</span><span class="p">()</span>
+        <span class="n">osm</span><span class="o">.</span><span class="n">writeOSM</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">outfile</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.geojson&quot;</span><span class="p">:</span>
+        <span class="n">fc</span> <span class="o">=</span> <span class="n">FeatureCollection</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+        <span class="n">file</span> <span class="o">=</span>  <span class="nb">open</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">outfile</span><span class="p">,</span> <span class="s2">&quot;w&quot;</span><span class="p">)</span>
+        <span class="n">geojson</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">fc</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+
     <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Wrote </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">outfile</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>

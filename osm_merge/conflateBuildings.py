@@ -160,25 +160,35 @@ class ConflateBuildings(DBExtract):
 
         return FeatureCollection(buildings)
 
-    # def conflate_files(self,
-    #                    osmfile: str,
-    #                    footfile: str,
-    #                        ):
-    #     """
-    #     Conflate two geoJson files.
+    def conflate_files(self,
+                       osmfile: str,
+                       footfile: str,
+                           ):
+        """
+        Conflate two geoJson files.
 
-    #     Args:
-    #         osmfile (str): OSM building data extract
-    #         footfile (str): Building footprints
-    #     """
-    #     osm = gpd.read_file(osmfile)
-    #     foot = gpd.read_file(footfile)
-    #     foot['savedindex']= foot.index #Save the index values as a new column
-    #     #Find the polygons that intersect. Keep savedindex as a series
-    #     intersecting = osm.sjoin(foot, how='inner')['savedindex']
-    #     #Filter away these, "savedindex is not in intersecting"
-    #     foot = foot[~foot.savedindex.isin(intersecting)]
-    #     foot.to_file(r'new-buildings.geojson')
+        Args:
+            osmfile (str): OSM building data extract
+            footfile (str): Building footprints
+        """
+        osm = gpd.read_file(osmfile)
+        foot = gpd.read_file(footfile)
+        foot['savedindex']= foot.index #Save the index values as a new column
+        #Find the polygons that intersect. Keep savedindex as a series
+        intersecting = osm.sjoin(foot, how='inner')['savedindex']
+        #Filter away these, "savedindex is not in intersecting"
+        foot = foot[~foot.savedindex.isin(intersecting)]
+        foot.to_file(r'new-buildings.geojson')
+
+        # intersecting = osm.sjoin_nearest(foot.to_crs(4236), how='inner')['savedindex']
+        # #Filter away these, "savedindex is not in intersecting"
+        # foot = foot[~foot.savedindex.isin(intersecting)]
+        # foot.to_file(r'new2-buildings.geojson')
+
+        # intersecting = osm.overlaps(foot)
+        # #Filter away these, "savedindex is not in intersecting"
+        # foot = foot[~foot.savedindex.isin(intersecting)]
+        # foot.to_file(r'new3-buildings.geojson')
 
     def expand_name (self,
                     fullname : str,

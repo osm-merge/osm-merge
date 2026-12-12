@@ -238,8 +238,15 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description="This program conflates external data with existing features from OSM.",
         epilog="""
-./conflateBuildings.py  -v -a /play/SourceData/Tasks/Colorado/Buildings/addr-JeffersonCounty.geojson  -f /tmp/new-buildings.geojson --help
-        """,
+This program conflates external data with existing features from OSM, and is focused on
+buildings and addresses. It is a two step process. First the external building
+footprints have to conflated with OpenStreetMap to find only new buildings. Then that
+file is conflated with address data to produce the final result.
+
+./conflateBuildings.py  -v -o osm-XCounty.geojson  -f footprints.geojson
+
+./conflateBuildings.py  -v -a addrs-XCounty.geojson  -f new-buildings.geojson
+""",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="verbose output")
     parser.add_argument("-f", "--footprints", help="Building footpints data Source")

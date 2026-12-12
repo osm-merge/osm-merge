@@ -248,8 +248,7 @@ def main():
     parser.add_argument("-y", "--yaml", default="master.yaml", help="YAML config file for address datasets")
     parser.add_argument("-b", "--boundary", help="Boundary polygon to limit the data size")
     # parser.add_argument("-g", "--geo", help="import GeoJson into database for conflation")
-    parser.add_argument("-u", "--outfile", default="merged_buildings.geojson",
-                            help="Post conflation output file")
+    parser.add_argument("-u", "--outfile", help="Post conflation output file")
 
     # Need at least one operation
     if len(argv) == 1:
@@ -286,7 +285,7 @@ def main():
         else:
             outfile = f"merged-buildings{args.addresses.replace("addrs-", "")}"
         fc = cdb.merge_address(args.addresses, args.footprints, config.yaml)
-        file = open(args.outfile, "w")
+        file = open(outfile, "w")
         geojson.dump(fc, file, indent=4)
         log.info(f"Wrote {outfile} ...")
 

@@ -34,6 +34,7 @@ import geopandas as gpd
 from progress.spinner import PixelSpinner
 import math
 from osm_merge.yamlfile import YamlFile
+from pathlib import Path
 
 import osm_merge as om
 rootdir = om.__path__[0]
@@ -150,6 +151,8 @@ class ConflateBuildings(DBExtract):
             row = address.values[0].view().tolist()
             address = dict(zip(tags["tags"], row))
             fullname = address[addr_tag]
+            if type(fullname) == float:
+                continue
             pos = fullname.find(' ')
             number = fullname[:pos]
             street = fullname[pos:].strip()
@@ -163,13 +166,15 @@ class ConflateBuildings(DBExtract):
     def conflate_files(self,
                        osmfile: str,
                        footfile: str,
-                           ):
+                       outfile: str,
+                    ):
         """
         Conflate two geoJson files.
 
         Args:
             osmfile (str): OSM building data extract
             footfile (str): Building footprints
+            outfile (str): The output file name for new buildings
         """
         osm = gpd.read_file(osmfile)
         foot = gpd.read_file(footfile)
@@ -178,7 +183,8 @@ class ConflateBuildings(DBExtract):
         intersecting = osm.sjoin(foot, how='inner')['savedindex']
         #Filter away these, "savedindex is not in intersecting"
         foot = foot[~foot.savedindex.isin(intersecting)]
-        foot.to_file(r'new-buildings.geojson')
+        # foot.to_file(r'new-buildings.geojson')
+        foot.to_file(outfile, driver="GeoJSON")
 
         # intersecting = osm.sjoin_nearest(foot.to_crs(4236), how='inner')['savedindex']
         # #Filter away these, "savedindex is not in intersecting"
@@ -239,7 +245,7 @@ def main():
     parser.add_argument("-f", "--footprints", help="Building footpints data Source")
     parser.add_argument("-o", "--osmdata",  help="OpenStreetMap data Source")
     parser.add_argument("-a", "--addresses",  help="Address data Source")
-    parser.add_argument("-y", "--yaml",  help="YAML config file for address datasets")
+    parser.add_argument("-y", "--yaml", default="master.yaml", help="YAML config file for address datasets")
     parser.add_argument("-b", "--boundary", help="Boundary polygon to limit the data size")
     # parser.add_argument("-g", "--geo", help="import GeoJson into database for conflation")
     parser.add_argument("-u", "--outfile", default="merged_buildings.geojson",
@@ -275,13 +281,22 @@ def main():
         aoiwkt = cdb.load_aoi(args.boundary)
 
     if args.addresses:
+        if args.outfile:
+            outfile = args.outfile
+        else:
+            outfile = f"merged-buildings{args.addresses.replace("addrs-", "")}"
         fc = cdb.merge_address(args.addresses, args.footprints, config.yaml)
         file = open(args.outfile, "w")
         geojson.dump(fc, file, indent=4)
-        log.info(f"Wrote {args.outfile}")
+        log.info(f"Wrote {outfile} ...")
 
     if args.osmdata:
-        cdb.conflate_files(args.osmdata, args.footprints)
+        if args.outfile:
+            outfile = args.outfile
+        else:
+            outfile = f"new-buildings{args.osmdata.replace("osm-", "")}"
+        cdb.conflate_files(args.osmdata, args.footprints, outfile)
+        log.info(f"Wrote {outfile} ...")
 
 if __name__ == "__main__":
     """This is just a hook so this file can be run standlone during development."""

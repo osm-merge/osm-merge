@@ -25,7 +25,7 @@ import argparse
 from sys import argv
 from pathlib import Path
 import geojson
-from geojson import Feature, FeatureCollection, GeometryCollection, LineString, MultiPolygon, Polygon
+from geojson import Feature, FeatureCollection, GeometryCollection, LineString, MultiPolygon, Polygon, load
 import re
 from geomet import wkt
 # from geojson import Point, Feature, FeatureCollection, LineString
@@ -37,6 +37,8 @@ from osm_merge.osmfile import OsmFile
 from datetime import datetime
 from tqdm import tqdm
 import tqdm.asyncio
+import fiona
+
 
 # Instantiate logger
 log = logging.getLogger(__name__)
@@ -59,6 +61,8 @@ class DBExtract(object):
         """
         self.curs = None
         self.db = None
+        self.tempdb = "temp"
+        self.tags= ["osm_id", "uid", "user", "version", "changeset", "timestamp", "tags", "ST_AsText(geom)"]
         if uri:
             if uri.find('/') >= 0:
                 host = uri.split('/')[0]
@@ -77,105 +81,73 @@ class DBExtract(object):
             except Exception as e:
                 log.error(f"Couldn't connect to database: {e}")
 
-    def create_highway_view(self,
-                    boundary: str = None,
+    def create_temp_table (self,
+                          aoi: MultiPolygon,
+                          tag: str = "highway",
+                          table: str = "ways_line",
+                        name: str = "temp",
                     ) -> bool:
         """
         Filter the data by a multi-polygon to reduce the size.
 
         Args:
-            boundary (str): The boundary data file
+            aoi (MultiPolygon): The boundary geometry
+            name (str): The name of the temporary table
 
         Returns:
-            (bool): Whether the view was created or not
+            (bool): Whether the table was populated with data
         """
-        log.info(f"Creating temporary views of highways, this make take awhile...")
-        views = self.list_views("highway")
-        if len(views) > 0:
-            log.debug(f"highway_view already exists")
-            return True
 
-        if boundary:
-            file = open(boundary, "r")
-            data = geojson.load(file)
-            file.close()
-            index = 0
-            if "geometry" not in data:  # It's a FeatureCollection or MultiPolygon
-                polys = list()
-                for feature  in data["features"]:
-                    feat = feature["geometry"]
-                    foo = wkt.dumps(feat)
-                    sql = f"CREATE OR REPLACE TEMP VIEW highway_view{index} AS SELECT * FROM ways_line WHERE tags->>'highway' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
-                    self.curs.execute(sql)
-                    log.debug(f"Created temporary view highway_view{index}")
-                    index += 1
-            else:
-                aoi = shape(data["geometry"])
-                sql = f"CREATE OR REPLACE TEMP VIEW highway_view AS SELECT * FROM ways_line WHERE tags->>'highway' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{aoi.wkt}'), geom)"
+        log.warning(f"Dropping table {name}, all data will be deleted!")
+        sql = f"DROP TABLE IF EXISTS {name};"
+        # # print(sql)
+        self.curs.execute(sql, ("auto-committed",))
+        if len(aoi["coordinates"]) > 0:
+            if aoi["type"] == 'FeatureCollection':
+                foo = wkt.dumps(aoi["features"][0]["geometry"])
+                sql = f"SELECT {str(self.tags)} INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
                 # print(sql)
                 self.curs.execute(sql)
+                log.debug(f"Created temporary table {name}")
+                for index in range(1, len(aoi["features"])):
+                    foo = wkt.dumps(aoi["features"][index]["geometry"])
+                    sql = f"INSERT INTO {name} VALUES (geom, tags) FROM {table} WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
+                    # print(sql)
+                    self.curs.execute(sql)
+                    # Addresses may be a node, or part of the building way
+                    if tag == "addr:street":
+                        sql = f"INSERT INTO {name} VALUES (geom, tags) FROM ways_poly WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
+                        # print(sql)
+                        self.curs.execute(sql)
+                    log.debug(f"Created temporary table {name}")
+            elif aoi["type"] == 'MultiPolygon':
+                foo = wkt.dumps(aoi["coordinates"][0])
+                sql = f"SELECT tags, geom INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
+                # print(sql)
+                self.curs.execute(sql)
+
+                for index in range(1, len(aoi["coordinates"])):
+                    foo = wkt.dumps(aoi["coordinates"][index])
+                    sql = f"INSERT INTO {name} VALUES (geom, tags) FROM {table} WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
+                    # print(sql)
+                    self.curs.execute(sql)
+                log.debug(f"Created temporary table {name}")
         else:
             # By default, get all the highways
-            sql = f"CREATE OR REPLACE TEMP VIEW highway_view AS SELECT * FROM ways_line WHERE tags->>'highway' IS NOT NULL"
+            sql = f"SELECT {str(self.tags)[2:-2].replace("'","")} INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL;"
+            # print(sql)
+            # sql = f"SELECT tags, geom INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL"
             # print(sql)
             self.curs.execute(sql)
-
-    def create_address_view(self,
-                    boundary: str = None,
-                    ) -> bool:
-        """
-        Filter the data by a multi-polygon to reduce the size.
-
-        Args:
-            boundary (str): The boundary data file
-
-        Returns:
-            (bool): Whether the view was created or not
-        """
-        log.info(f"Creating temporary views of addresses, this make take awhile...")
-        views = self.list_views("address")
-        if len(views) > 0:
-            log.debug(f"address_view already exists")
-            return True
-
-        if boundary:
-            file = open(boundary, "r")
-            data = geojson.load(file)
-            file.close()
-            index = 0
-            if "geometry" not in data:  # It's a FeatureCollection or MultiPolygon
-                polys = list()
-                for feature  in data["features"]:
-                    feat = feature["geometry"]
-                    foo = wkt.dumps(feat)
-                    sql = f"CREATE OR REPLACE TEMP VIEW tmp_view{index} AS SELECT * FROM nodes WHERE tags->>'addr:housenumber' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
-                    self.curs.execute(sql)
-                    log.debug(f"Created temporary address_view{index}")
-                    index += 1
-            else:
-                aoi = shape(data["geometry"])
-                sql = f"CREATE OR REPLACE TEMP VIEW tmp_view AS SELECT * FROM nodes WHERE tags->>'addr:housenumber' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{aoi.wkt}'), geom)"
-                # print(sql)
-                # Addresses may be on either a node or the building polygon
-                self.curs.execute(sql)
-                sql = f"CREATE OR REPLACE TEMP VIEW tmp_view2 AS SELECT * FROM ways_poly WHERE tags->>'addr:housenumber' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{aoi.wkt}'), geom)"
+            # Addresses may be a node, or part of the building way
+            if tag == "addr:street":
+                tags = self.tags[:-1]
+                tags.append("ST_AsText(ST_Centroid(geom))")
+                sql = f"INSERT INTO {name} SELECT {str(tags)[2:-2].replace("'","")} FROM ways_poly WHERE tags->>'{tag}' IS NOT NULL"
                 # print(sql)
                 self.curs.execute(sql)
-                sql = "CREATE OR REPLACE TEMP VIEW address_view AS SELECT tags,geom FROM tmp_view UNION ALL SELECT tags,ST_CENTROID(geom) FROM tmp_view2;"
-                # print(sql)
-                self.curs.execute(sql)
-        else:
-            sql = f"CREATE OR REPLACE TEMP VIEW tmp_view AS SELECT * FROM nodes WHERE tags->>'addr:housenumber' IS NOT NULL;"
-            print(sql)
-            # Addresses may be on either a node or the building polygon
-            self.curs.execute(sql, ("auto-committed",))
-            sql = f"CREATE OR REPLACE TEMP VIEW tmp_view2 AS SELECT * FROM ways_poly WHERE tags->>'addr:housenumber' IS NOT NULL;"
-            print(sql)
-            self.curs.execute(sql, ("auto-committed",))
-            sql = "CREATE OR REPLACE TEMP VIEW address_view AS SELECT tags,geom FROM tmp_view UNION ALL SELECT tags,ST_CENTROID(geom) FROM tmp_view2;"
-            print(sql)
-            # print(sql)
-            self.curs.execute(sql, ("auto-committed",))
+
+        return True
 
     def filter_rows(self,
                     rows: list,
@@ -195,27 +167,17 @@ class DBExtract(object):
         pbar = tqdm.tqdm(rows)
 
         for row in pbar:
-            osm_id = row[0]
-            version = row[1]
-            timestamp = row[2]
-            if strip_refs:
-                tags = row[3]
-                geom = shapely.from_wkt(row[4])
-                data = {"osm_id": osm_id, "version": version}
-            else:
-                refs = row[3]
-                tags = row[4]
-                geom = shapely.from_wkt(row[5])
-                data = {"osm_id": osm_id, "version": version, "refs": refs}
-            data.update(tags)
-            # print(data)
+            data = dict(zip(self.tags, row))
+            wkt = list(data.keys())[-1:][0]
+            geom = shapely.from_wkt(data[wkt])
+            del data[wkt]
             features.append(Feature(geometry=geom, properties=data))
 
         return features
 
     def execute_query(self,
                     sql: str = None,
-                    view: str = "highway_view",
+                    table: str = "temp",
                     ) -> list:
         """
         Execute an SQL query.
@@ -230,17 +192,7 @@ class DBExtract(object):
         if not sql:
             log.error(f"Need to specify an SQL query!")
 
-        # data = list()
-        # temp_views = self.list_views(view)
-        # if len(temp_views) == 0:
-        #     log.error(f"There are no views!")
-        #     return data
-
-        # for dbview in temp_views:
-        if sql.find("_view") > 0:
-            newsql = sql
-        else:
-            newsql = sql + view + ';'
+        newsql = f"{sql} "
         # log.debug(newsql)
         self.curs.execute(newsql)
         result = self.curs.fetchall()
@@ -254,7 +206,7 @@ class DBExtract(object):
 
         """
         primaries = list
-        sql = f"SELECT row_to_json(highway_view) FROM highway_view WHERE tags->>'highway'='primary'"
+        sql = f"SELECT row_to_json(temp) FROM temp WHERE tags->>'highway'='primary'"
         rows = self.execute_query(sql)
         if len(rows) == 0:
             log.error(f"No data returned from the query!")
@@ -301,11 +253,13 @@ def main():
     """
     This program queries a postgres database as maintained by Underpass.
     """
+    choices = ["building", "address", "highway"]
     parser = argparse.ArgumentParser(description="Query a DB and output to OSM XML format")
     parser.add_argument("-v", "--verbose", nargs="?", const="0", help="verbose output")
     parser.add_argument("-b","--boundary", help='Optional boundary to clip the data')
     parser.add_argument("-o","--outfile", default='out.geojson', help='The output file')
     parser.add_argument("-u", "--uri", help="Database URI")
+    parser.add_argument("-t", "--type", choices=choices, help="Type of data to extract")
     parser.add_argument("-s", "--sql", help="Custom SQL Query")
 
     args = parser.parse_args()
@@ -314,7 +268,6 @@ def main():
     if len(argv) == 1:
         parser.print_help()
         quit()
-
 
     # if verbose, dump to the terminal
     if args.verbose is not None:
@@ -325,37 +278,57 @@ def main():
             stream=sys.stdout,
         )
 
-
     db = DBExtract(args.uri)
-    # Make a temporary view to reduce the data size
+    # Make a temporary table to reduce the data size
     if args.boundary:
-        db.create_view(args.boundary)
+        with open(args.boundary, "r") as file:
+            aoi = geojson.load(file)
     else:
-        db.create_view()
+        aoi = MultiPolygon()
 
-    # Query the database for what we want
-    if not args.sql:
-        sql = f"SELECT osm_id,version,timestamp,refs,tags,ST_AsTEXT(geom) FROM "
-    else:
-        sql = args.sql
-    rows = db.execute_query(sql)
+    tag = None
+    table = None
+    if args.type == "address":
+        tag = "addr:street"
+        table = "nodes"
+    elif args.type == "highway":
+        tag = "highway"
+        table = "ways_line"
+    elif args.type == "building":
+        tag = "building"
+        table = "ways_poly"
 
-    if len(rows) == 0:
-        log.error(f"No data returned from the query!")
+    if tag is None:
+        log.error(f"You need to specify a data type to extract!")
+        parser.print_help()
         quit()
-    features = db.filter_rows(rows)
+    else:
+        db.create_temp_table(aoi, tag, table)
 
-    path = Path(args.outfile)
-    if path.suffix == ".geojson":
-        log.debug(f"Writing data to GeoJson file, this make take awhile...")
-        file = open(args.outfile, "w")
-        geojson.dump(FeatureCollection(features), file, indent=2, default=str)
-        file.close()
-        log.info(f"Wrote {args.outfile}")
-    elif path.suffix == ".osm":
-        osm = OsmFile()
-        osm.writeOSM(features, args.outfile)
-        log.info(f"Wrote {args.outfile}")
+    if args.outfile:
+        # Query the database for what we want
+        if not args.sql:
+            sql = f"SELECT * FROM temp WHERE tags->>'{tag}' IS NOT NULL"
+        else:
+            sql = args.sql
+        rows = db.execute_query(sql)
+
+        if len(rows) == 0:
+            log.error(f"No data returned from the query!")
+            quit()
+        features = db.filter_rows(rows)
+
+        path = Path(args.outfile)
+        if path.suffix == ".geojson":
+            log.debug(f"Writing data to GeoJson file, this make take awhile...")
+            file = open(args.outfile, "w")
+            geojson.dump(FeatureCollection(features), file, indent=2, default=str)
+            file.close()
+            log.info(f"Wrote {args.outfile}")
+        elif path.suffix == ".osm":
+            osm = OsmFile()
+            osm.writeOSM(features, args.outfile)
+            log.info(f"Wrote {args.outfile}")
 
 if __name__ == "__main__":
     """This is just a hook so this file can be run standalone during development."""

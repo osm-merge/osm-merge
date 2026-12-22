@@ -288,7 +288,9 @@ class OsmFile(object):
                     continue
                 if len(tags['refs']) > 0 or type(entry) == 'Feature':
                     if type(tags["refs"]) != list:
-                        item["refs"] = eval(tags["refs"])
+                        # item["refs"] = eval(tags["refs"])
+                        log.error(f"The refs are not a list!")
+                        continue
                     else:
                         item["refs"] = tags["refs"]
                     del tags["refs"]

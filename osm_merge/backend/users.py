@@ -178,6 +178,7 @@ def main():
     parser = argparse.ArgumentParser(description="Administer Egress User Database")
     parser.add_argument("-v", "--verbose", nargs="?", const="0", help="verbose output")
     parser.add_argument("-u", "--uri", default="localhost/users", help="Database URI")
+    parser.add_argument("-r", "--reset", default="localhost/users", help="Reset the user database")
 
     args = parser.parse_args()
 
@@ -211,10 +212,11 @@ def main():
         log.info(f"Retrieved fake user profile")
     # print(profile)
 
-    profile["password"] = "yyyy"
+    profile["type"] = "FIRE"
     result = users.update_user_profile(profile)
 
-    result = users.reset_user_table()
+    #if args.reset:
+    #    result = users.reset_user_table()
 
 if __name__ == "__main__":
     """This is just a hook so this file can be run standalone during development."""

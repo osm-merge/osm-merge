@@ -63,6 +63,7 @@ class Egress(RouteAddrs):
         self.gpx = None
         self.highways = list()
         self.addresses = list()
+        self.user_profile = None
         super().__init__()
         # highways = RouteAddrs(osmuri, routedb)
         # addresses = RouteAddrs(osmuri, routedb)
@@ -172,6 +173,28 @@ async def get_default (osmdb: Annotated[str, Query()] = "colorado",
     egress.create_temp_table(aoi, "addresses", "nodes", "address_temp")
 
     return f"uri: {osmdb}, routedb: {routedb}"
+
+@app.post("/login", description="Login to the system. FIXME: for now this is a hack")
+async def user_login (login: Annotated[str, Query()] = "test", password: Annotated[str, Query()] = "poor"):
+    egress.user_profile = users.get_user_profile(login=login)
+    egress.user_profile["online"] = True
+    users.set_online(egress.user_profile["id"], egress.user_profile["login"], True)
+
+    if not egress.user_profile["type"] == 'ADMIN':
+        return {"fullname": egress.user_profile["fullname"], "email": egress.user_profile["email"]}
+    else:
+        return egress.user_profile
+
+@app.post("/logout", description="Logout of the system. FIXME: for now this is a hack")
+async def user_logout ():
+    breakpoint()
+    if egress.user_profile:
+        users.set_online(userid=egress.user_profile["id"], login=egress.user_profile["login"], status=False)
+    # users.set_online(egress.user_profile["id"], egress.user_profile["login"], False)
+    login = egress.user_profile["login"]
+    egress.user_profile = None
+
+    return {"msg": f"Goodbye {login}"}
 
 @app.post("/create_profile", description="Create a user profile.")
 async def create_profile(login,

@@ -126,7 +126,31 @@ class EgressUsers(object):
             result = self.curs.execute(sql)
             # print(result)
         except:
-            log.error(f"User login {data["login"]} already exists!")
+            log.error(f"User login {profile["login"]} already exists!")
+            return False
+
+        return True
+
+    def set_online (self,
+                    userid: int = None,
+                    login: str = None,
+                    status: bool = True,
+                    ) -> bool:
+        """
+        """
+        #if not id and not login:
+        #    return False
+        if status:
+            online = "true"
+        else:
+            online = "false"
+        sql = f"UPDATE users SET online = \'{online}\' WHERE id=\'{userid}\';"
+        # print(sql)
+        try:
+            result = self.curs.execute(sql)
+            # print(result)
+        except:
+            log.error(f"User login {login} does not exist!")
             return False
 
         return True

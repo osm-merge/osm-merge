@@ -172,7 +172,7 @@ rootdir = om.__path__[0]
 
 def main():
     """
-    This base class handles the users database. it is not degined to be run standalone
+    This base class handles the users database. it is not designed to be run standalone
     except for debugging.
     """
     parser = argparse.ArgumentParser(description="Administer Egress User Database")
@@ -213,6 +213,8 @@ def main():
 
     profile["password"] = "yyyy"
     result = users.update_user_profile(profile)
+
+    result = users.reset_user_table()
 
 if __name__ == "__main__":
     """This is just a hook so this file can be run standalone during development."""

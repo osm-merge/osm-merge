@@ -22,13 +22,18 @@ from starlette.responses import FileResponse
 from osm_merge.utilities.egress import RouteAddrs
 from typing import Annotated
 from shapely.geometry import LineString, shape, Polygon, Point, MultiLineString, MultiPolygon
+import geojson
 import shapely
+from shapely import wkt
 from shapely.ops import unary_union
 import logging
 import gpxpy.gpx
 from lxml import etree
 from pydantic import BaseModel
-from osm_merge.backend.egress_models import DBsIn, Response
+from osm_merge.backend.egress_models import DBsIn, Response, AddrOut
+from fastapi_pagination import Page, add_pagination, paginate
+from osm_merge.backend.users import EgressUsers
+
 
 class Item(BaseModel):
     name: str = "foo"
@@ -41,6 +46,7 @@ app = FastAPI(
     title="Egress Planning",
     version="0.1",
     )
+add_pagination(app)
 
 # outer = APIRouter(
 #     prefix="/helper",
@@ -55,11 +61,14 @@ class Egress(RouteAddrs):
         self.aoi = None
         self.major = None
         self.gpx = None
+        self.highways = list()
+        self.addresses = list()
         super().__init__()
-        self.connectDB("colorado", "gilpin_routing")
-        self.create_highway_view("/tmp/Gilpin.geojson")
-        self.create_address_view("/tmp/Gilpin.geojson")
-        self.calculate_aoi()
+        # highways = RouteAddrs(osmuri, routedb)
+        # addresses = RouteAddrs(osmuri, routedb)
+        # highways.create_temp_table(aoi, "highway", "ways_line", "highway_temp")
+        # addresses.create_temp_table(aoi, "addresses", "nodes", "address_temp")
+        # self.calculate_aoi()
 
     def calculate_aoi(self) -> MultiPolygon:
         """
@@ -72,6 +81,21 @@ class Egress(RouteAddrs):
             self.aoi = unary_union(polys)
         return self.aoi
 
+    def get_all_addresses(self) -> list:
+        """
+        Get all of the addresses for display purposes.
+        """
+        self.create_address_view("/tmp/Gilpin.geojson")
+        addrs = list()
+        sql = f"SELECT tags->>'addr:housenumber', tags->>'addr:street', ST_AsText(geom) AS geom FROM address_view;"
+        result = self.execute_query(sql, "address_view")
+        if len(result) > 0:
+            for entry in result:
+                number = entry[0]
+                street = entry[1]
+                geom = entry[2]
+                addrs.append({"number": number, "street": street, "geom": geom})
+
     def make_db_views(self,
                      filespec: str,
                         ):
@@ -80,12 +104,20 @@ class Egress(RouteAddrs):
         self.create_highway_view(filespec)
         self.create_address_view(filespec)
 
-    def _get_highways(self):
+    def _get_highways (self):
         """
         """
-        self.major = self.find_major_highways()
+        # self.major = self.find_major_highways()
         return self.major
-        
+
+    def create_profile (self) -> bool:
+        pass
+
+    def get_profile (self,
+                     account: str,
+                     ) -> dict:
+        pass
+
     def process_routes (self,
                         routes: list,
                         start: Point,
@@ -120,27 +152,66 @@ class Egress(RouteAddrs):
 # These are the public APIs
 #
 egress = Egress()
-    
-@app.get("/")
+users = EgressUsers()
+
+@app.get("/", description="Load the two databases")
 # FIXME: the default database names are only for debugging!
 async def get_default (osmdb: Annotated[str, Query()] = "colorado",
-                       routedb: Annotated[str, Query()] = "gilpin_routing"):
+                       routedb: Annotated[str, Query()] = "gilpin_routing",
+                       file: UploadFile = File(...)):
     if osmdb is None and routedb is None:
-        # FIXME: these are just for debugging"
-        result = egress.connectDB(osmdb, routedb)
+        return "need to supply database names!"
+
+    egress.highways = RouteAddrs(osmdb, routedb)
+    egress.addresses = RouteAddrs(osmdb, routedb)
+
+    breakpoint()
+    egress.create_temp_table(aoi, "highway", "ways_line", "highway_temp")
+    egress.create_temp_table(aoi, "addresses", "nodes", "address_temp")
+
     return f"uri: {osmdb}, routedb: {routedb}"
 
-@app.post("/aoi")
-async def apply_aoi(file: UploadFile = File(...)):
-    egress.create_highway_view(file.filename)
-    egress.create_address_view(file.filename)
-    return {
-        "filename": file.filename,
-        "content_type": file.content_type,
-    }
+@app.post("/profile", description="Create a user profile")
+async def create_profile(login,
+                        fullname: str | None = None,
+                        password: str | None = None,
+                        housenumber: str | None = None,
+                        street: str | None = None,
+                        email: str | None = None,
+                        phone: str | None = None,
+                            ):
+    # egress.create_user_profile (self):
+
+    return {"user": account,
+            "fullname": fullname,
+            "login": login,
+            "password": password,
+            "housenumber": housenumber,
+            "street": street,
+            "email": email,
+            "phone": phone,
+            }
+
+@app.post("/user", description="Get a user profile")
+async def get_user_data(account: Annotated[str, Query()] = "rob"):
+    return {"account": account}
+
+# @app.post("/aoi", description="Upload an AOI to reduce the data size")
+# async def apply_aoi(file: UploadFile = File(...)):
+#     # egress.create_highway_view(file.filename)
+#     # egress.create_address_view(file.filename)
+#     table = f"{file.filename.replace(".geojson", "")}_highways"
+#     data = await file.read()
+#     aoi = geojson.loads(data)
+#     egress.populate_highway_temp(aoi, table)
+
+#     return {
+#         "filename": file.filename,
+#         "content_type": file.content_type,
+#     }
 
 # FIXME: Drop the default values after debugging!
-@app.get("/address")
+@app.get("/address", description="Generate routes using a street address")
 async def get_route_for_address (number: Annotated[str, Query()] = "1305",
                                  street: Annotated[str, Query()] = "Upper Moon Gulch Road"):
     addr = egress.get_geom(number, street)
@@ -149,7 +220,7 @@ async def get_route_for_address (number: Annotated[str, Query()] = "1305",
     return get_route_for_coordinates (node.x, node.y)
 
 # FIXME: Drop the default values after debugging!
-@app.get("/coordinates")
+@app.get("/coordinates", description="Generate routes using GPS coordinates.")
 async def get_route_for_coordinates (lat: float = -105.51833,
                                      lon: float = 39.91271) -> dict:
     """
@@ -187,7 +258,7 @@ async def get_route_for_coordinates (lat: float = -105.51833,
 
     return {"nearest": nearest, "targets": targets, "gpx": gpx}
 
-@app.get("/download")
+@app.get("/download", description="Download the GPX file of the egress routes")
 async def download_gpx (outfile: str) -> bool:
     with open(outfile, "w") as gpxfile:
         if egress.gpx is None:
@@ -199,3 +270,13 @@ async def download_gpx (outfile: str) -> bool:
     # return f"apply_aoi({file.filename})"
     return True
 
+@app.get("/get_addresses", description="Get a list of all addresses or a single street")
+# async def get_addresses (street:str, Page[AddrOut]:
+async def get_addresses (street:str = None) ->bool:
+    if street:
+        addrs = egress.get_addrs(street)
+    else:
+        addrs = egress.get_all_addresses()
+    log.debug(f"FIXME: {len(addrs)}")
+    # return paginate(users)
+    return True

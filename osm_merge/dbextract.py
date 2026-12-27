@@ -61,8 +61,7 @@ class DBExtract(object):
         """
         self.curs = None
         self.db = None
-        self.tempdb = "temp"
-        self.tags= ["osm_id", "uid", "user", "version", "changeset", "timestamp", "tags", "ST_AsText(geom)"]
+        self.tags= ["osm_id", "uid", "user", "version", "changeset", "timestamp", "tags"]
         if uri:
             if uri.find('/') >= 0:
                 host = uri.split('/')[0]
@@ -85,7 +84,7 @@ class DBExtract(object):
                           aoi: MultiPolygon,
                           tag: str = "highway",
                           table: str = "ways_line",
-                        name: str = "temp",
+                          name: str = "temp",
                     ) -> bool:
         """
         Filter the data by a multi-polygon to reduce the size.
@@ -102,22 +101,22 @@ class DBExtract(object):
         sql = f"DROP TABLE IF EXISTS {name};"
         # # print(sql)
         self.curs.execute(sql, ("auto-committed",))
-        if len(aoi["coordinates"]) > 0:
+        if "coordinates" in aoi:
             if aoi["type"] == 'FeatureCollection':
                 foo = wkt.dumps(aoi["features"][0]["geometry"])
-                sql = f"SELECT {str(self.tags)} INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
-                # print(sql)
+                sql = f"SELECT {str(self.tags)[2:-2].replace("'","")}, ST_AsText(geom) AS geom INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)" # '
+                print(sql)
                 self.curs.execute(sql)
                 log.debug(f"Created temporary table {name}")
                 for index in range(1, len(aoi["features"])):
                     foo = wkt.dumps(aoi["features"][index]["geometry"])
                     sql = f"INSERT INTO {name} VALUES (geom, tags) FROM {table} WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
-                    # print(sql)
+                    print(sql)
                     self.curs.execute(sql)
                     # Addresses may be a node, or part of the building way
                     if tag == "addr:street":
                         sql = f"INSERT INTO {name} VALUES (geom, tags) FROM ways_poly WHERE tags->>'{tag}' IS NOT NULL AND ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{foo}'), geom)"
-                        # print(sql)
+                        print(sql)
                         self.curs.execute(sql)
                     log.debug(f"Created temporary table {name}")
             elif aoi["type"] == 'MultiPolygon':
@@ -134,17 +133,15 @@ class DBExtract(object):
                 log.debug(f"Created temporary table {name}")
         else:
             # By default, get all the highways
-            sql = f"SELECT {str(self.tags)[2:-2].replace("'","")} INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL;"
-            # print(sql)
+            sql = f"SELECT {str(self.tags)[2:-2].replace("'","")}, ST_AsText(geom) AS geom INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL;"
+            print(sql)
             # sql = f"SELECT tags, geom INTO {name} FROM {table} WHERE tags->>'{tag}' IS NOT NULL"
-            # print(sql)
+            print(sql)
             self.curs.execute(sql)
             # Addresses may be a node, or part of the building way
             if tag == "addr:street":
-                tags = self.tags[:-1]
-                tags.append("ST_AsText(ST_Centroid(geom))")
-                sql = f"INSERT INTO {name} SELECT {str(tags)[2:-2].replace("'","")} FROM ways_poly WHERE tags->>'{tag}' IS NOT NULL"
-                # print(sql)
+                sql = f"INSERT INTO {name} SELECT {str(tags)[2:-2].replace("'","")}, ST_AsText(ST_Centroid(geom)) AS geom  FROM ways_poly WHERE tags->>'{tag}' IS NOT NULL"
+                print(sql)
                 self.curs.execute(sql)
 
         return True
@@ -167,6 +164,8 @@ class DBExtract(object):
         pbar = tqdm.tqdm(rows)
 
         for row in pbar:
+            tags = self.tags
+            tags.append("geom")
             data = dict(zip(self.tags, row))
             wkt = list(data.keys())[-1:][0]
             geom = shapely.from_wkt(data[wkt])
@@ -194,10 +193,11 @@ class DBExtract(object):
 
         newsql = f"{sql} "
         # log.debug(newsql)
-        self.curs.execute(newsql)
-        result = self.curs.fetchall()
-
-        return result
+        if self.higways is not None:
+            self.curs.execute(newsql)
+            result = self.curs.fetchall()
+            return result
+        return list()
 
     def get_vertices(self,
                     ) -> dict:

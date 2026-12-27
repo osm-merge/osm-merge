@@ -121,13 +121,13 @@ class RouteAddrs(DBExtract):
         """
         poly = self.make_boundary(node)
         sql = f"CREATE OR REPLACE TEMP VIEW pg_view AS SELECT * FROM ways_vertices_pgr WHERE ST_CONTAINS(ST_GeomFromEWKT('SRID=4326;{poly.wkt}'), geom)"
-        print(sql)
+        # print(sql)
         self.pgrcurs.execute(sql)
 
         threshold = 3000 # in meters
         sql = f"SELECT row_to_json(pg_view) as row FROM pg_view WHERE ST_Distance(geom, ST_GeomFromEWKT('SRID=4326;{node.wkt}')::geography) < {threshold} ORDER BY ST_Distance(geom, ST_GeomFromEWKT('SRID=4326;{node.wkt}')) LIMIT 1;"
 
-        print(f"VERTEX: {sql}")
+        # print(f"VERTEX: {sql}")
         self.pgrcurs.execute(sql)
         result = self.pgrcurs.fetchall()
         # tags = ["id", "in_edges", "out_edges", "x", "y", "osm_id", "geom"]
@@ -160,7 +160,7 @@ class RouteAddrs(DBExtract):
         """
         """
         sql = f"SELECT ST_AsText(ST_Buffer(ST_GeomFromText('{node.wkt}'), {radius}));"
-        print(sql)
+        # print(sql)
         self.pgrcurs.execute(sql)
         result = self.pgrcurs.fetchall()
         poly =  shapely.wkt.loads(result[0][0])
@@ -174,8 +174,8 @@ class RouteAddrs(DBExtract):
         """
         highways = dict()
         # sql = f"SELECT osm_id,tags,ST_AsText(geom) FROM highway_view WHERE tags->>'highway'='primary' OR tags->>'highway'='tertiary' OR tags->>'highway'='secondary'"
-        sql = f"SELECT osm_id,tags,ST_AsText(geom) FROM highway_view WHERE tags->>'highway'='primary' OR tags->>'highway'='secondary'"
-        print(f"ROUTE: {sql}")
+        sql = f"SELECT osm_id,tags,ST_AsText(geom) FROM highway_temp WHERE tags->>'highway'='primary' OR tags->>'highway'='secondary'"
+        # print(f"ROUTE: {sql}")
         major = self.execute_query(sql)
 
         tags = ["osm_id", "tags", "geom", "distance"]
@@ -203,7 +203,7 @@ class RouteAddrs(DBExtract):
             all = MultiLineString(multi)
             highline = ops.linemerge(all)
             highways[name]["buffer"] = self.make_buffer(highline)
-            verts = self.get_vertics(name)
+            # verts = self.get_vertics(name)
 
         return highways
 
@@ -223,7 +223,7 @@ class RouteAddrs(DBExtract):
         # sql = f"SELECT id,ST_DISTANCE(ST_GeomFromEWKT('SRID=4326;POINT (-105.4970686 39.917249)'), geom) AS distance FROM ways_vertices_pgr WHERE ST_DISTANCE(ST_GeomFromEWKT('SRID=4326;{node.wkt}'), geom) < {threshold} ORDER BY distance;"
         # sql = f"SELECT id,ST_DISTANCE(ST_GeomFromEWKT('SRID=4326;{highways.wkt}'), geom) AS distance FROM ways_vertices_pgr WHERE ST_Contains(ST_GeomFromEWKT('SRID=4326;{highways.wkt}'), geom) ORDER BY distance;"
         sql = f"SELECT id,ST_DISTANCE(ST_GeomFromEWKT('SRID=4326;{node.wkt}'), geom::geography) AS distance FROM ways_vertices_pgr WHERE ST_Contains(ST_GeomFromEWKT('SRID=4326;{highways.wkt}'), geom) ORDER BY distance LIMIT 10;"
-        print(sql)
+        # print(sql)
         self.pgrcurs.execute(sql)
 
         result = self.pgrcurs.fetchall()
@@ -258,7 +258,7 @@ class RouteAddrs(DBExtract):
         # sql = f"SELECT res.end_vid, res.node, e.cost_s, ST_AsText(e.geom) FROM pgr_dijkstra('SELECT id as id, source, target, length_m as cost FROM ways', {source}, {target}, directed := false) AS res JOIN ways e ON res.edge = e.id;"
         self.pgrcurs.execute(sql)
         result = self.pgrcurs.fetchall()
-        print(sql)
+        # print(sql)
 
         tags = ["sequence", "node", "edge", "geom", "cost", "reverse_cost", "reverse_cost_s"]
         route = list()
@@ -411,7 +411,7 @@ class RouteAddrs(DBExtract):
         else:
             data = dict(zip(tags, [0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
         done = False
-        print(f"DATA: {data}")
+        # print(f"DATA: {data}")
 
         return gpx_segment, done
 
@@ -464,34 +464,29 @@ for each address in the AOI.
             stream=sys.stdout,
         )
 
-    db = RouteAddrs(args.osmuri, args.routedb)
+    highways = RouteAddrs(args.osmuri, args.routedb)
+    addresses = RouteAddrs(args.osmuri, args.routedb)
 
     # Make a temporary view to reduce the data size
     if args.boundary:
-        db.create_highway_view(args.boundary)
-        db.create_address_view(args.boundary)
+        with open(args.boundary, "r") as file:
+            aoi = geojson.load(file)
     else:
-        db.create_highway_view()
-        db.create_address_view()
-
-    highway_views = db.list_views("highway")
-    # print(highway_views)
-
-    addr_views = db.list_views("address")
-    # print(addr_views)
-    if len(highway_views) == 0 and len(addr_views) == 0:
-        log.error(f"No data in the database views!")
+        aoi = MultiPolygon()
+    highways.create_temp_table(aoi, "highway", "ways_line", "highway_temp")
+    addresses.create_temp_table(aoi, "addresses", "nodes", "address_temp")
 
     # Query the database for what we want
-    sql = f"SELECT osm_id,version,timestamp,refs,tags,ST_AsTEXT(geom) FROM "
-    rows = db.execute_query(sql)
+    sql = f"SELECT {str(highways.tags)[2:-2].replace("'","")}, ST_AsText(geom) AS geom FROM highway_temp" # '
+    print(sql)
+    rows = highways.execute_query(sql)
     if len(rows) == 0:
         log.error(f"No data returned from the query!")
         return
 
     highset = set()
-    for highway in rows:
-        tags = highway[4]
+    for highway in highways.filter_rows(rows):
+        tags = dict(zip(highways.tags, highway))
         # FIXME: only needed for non OSM data
         if "name" in tags:
             #     new = ca.convert(tags["name"])
@@ -500,11 +495,12 @@ for each address in the AOI.
     # colors = {"route1": "#ff5020", "route2": "#ff5020", "route 3": "#a71de1"}
 
     # Use GPX instead of GeoJson so we can specify the line color
-    major = db.find_major_highways()
+    major = highways.find_major_highways()
+    # verts = self.get_vertics(name)
     polys = list()
     for name, values in major.items():
         polys.append(values["buffer"])
-        db.get_vertics(name)
+        highways.get_vertics(name)
         aoi = unary_union(polys)
 
     nsmap = {'gpxx': 'http://www.garmin.com/xmlschemas/GpxExtensions/v3'}

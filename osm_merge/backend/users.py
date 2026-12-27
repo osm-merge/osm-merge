@@ -22,7 +22,7 @@ import sys
 import argparse
 from sys import argv
 from pathlib import Path
-import contextlib
+import psycopg2
 
 
 class EgressUsers(object):
@@ -36,7 +36,11 @@ class EgressUsers(object):
 
     def connectDB (self,
                   uri: str = "users",
-                  ):
+                    ):
+        """
+        """
+        self.curs = None
+        self.db = None
         if uri:
             if uri.find('/') >= 0:
                 host = uri.split('/')[0]
@@ -57,15 +61,109 @@ class EgressUsers(object):
 
     def create_user_profile (self,
                             data: dict,
+                             ) -> bool:
+
+
+        usertype = "DEFAULT"
+        columns = str()
+        values = str()
+        for key, value in data.items():
+            if value is not None:
+                columns += f'\"{key}\", '
+                values += f'\"{value}\", '
+
+        sql = f"INSERT INTO users ({columns[:-2]}) VALUES({values[:-2].replace('\"', "\'")})"
+        # print(sql)
+        try:
+            result = self.curs.execute(sql)
+            # print(result)
+        except:
+            log.error(f"User login {data["login"]} already exists!")
+            return False
+
+        return True
+
+    def get_user_profile (self,
+                            id: int = None,
+                            login: str = None,
+                            ) -> dict:
+        """
+        """
+        if id is not None:
+            sql = f"SELECT row_to_json(users) as row FROM users WHERE id=\'{id}\' LIMIT 1;"
+        elif login is not None:
+            sql = f"SELECT row_to_json(users) as row FROM users WHERE login=\'{login}\' LIMIT 1;"
+        # print(sql)
+        try:
+            self.curs.execute(sql)
+            result = self.curs.fetchone()
+        except:
+            log.error(f"User login {login} does not exist")
+            return dict()
+
+        # print(result)
+        return result[0]
+
+    def update_user_profile (self,
+                            profile: dict,
                             ) -> bool:
-        pass
+        """
+        You need to be an ADMIN to execute this function.
+        """
+        columns = "SET "
+        for key, value in profile.items():
+            if value is not None:
+                columns += f"{key} = \'{value}\', "
 
-    def query_user_profile (self):
-        pass
+        if "id" in profile and "login" in profile:
+            sql = f"UPDATE users {columns[:-2]} WHERE id=\'{profile["id"]}\' AND login=\'{profile["login"]}\'"
+        elif "id" in profile:
+            sql = f"UPDATE users {columns[:-2]} WHERE id=\'{profile["id"]}\'"
+        elif "login" in profile:
+            sql = f"UPDATE users {columns[:-2]} WHERE login=\'{profile["login"]}\'"
+        # print(sql)
+        try:
+            result = self.curs.execute(sql)
+            # print(result)
+        except:
+            log.error(f"User login {data["login"]} already exists!")
+            return False
 
-    def edit_user_profile (self):
-        pass
+        return True
 
+    def remove_user_profile (self,
+                            id: int = None,
+                            login: str = None,
+                            ) -> bool:
+        """
+        You need to be an ADMIN to execute this function.
+        """
+        if id is not None:
+            sql = f"DELETE FROM users WHERE id=\'{id}\'"
+        elif login is not None:
+            sql = f"DELETE FROM users WHERE login=\'{login}\'"
+        try:
+            result = self.curs.execute(sql)
+            # log.debug(f"RESULT: {result}")
+        except:
+            log.error(f"User with ID {id} or login with {login} does not exist")
+            return False
+
+        return True
+
+    def reset_user_table (self):
+        """
+        You need to be an ADMIN to execute this function. This will delete
+        all the data and reset the index for auto sequening!
+        """
+        sql = "DELETE FROM users;"
+        result = self.curs.execute(sql)
+        # log.debug(f"RESULT: {result}")
+        sql = f"ALTER SEQUENCE users_id_seq RESTART WITH 1;"
+        result = self.curs.execute(sql)
+        # log.debug(f"RESULT: {result}")
+
+#
 # Instantiate logger
 log = logging.getLogger(__name__)
 
@@ -96,6 +194,25 @@ def main():
             datefmt="%y-%m-%d %H:%M:%S",
             stream=sys.stdout,
         )
+
+    users = EgressUsers("users")
+
+    result = users.remove_user_profile(login='jerry')
+    if result:
+        log.info(f"Removed fake user profile")
+
+    profile = {'fullname': 'Jerry Garcia', 'login': 'jerry', 'password': None, 'housenumber': None, 'street': None, 'email': 'jerry@garcia.com', 'phone': '1234567890'}
+    result = users.create_user_profile(profile)
+    if result:
+        log.info(f"Created fake user profile")
+
+    profile = users.get_user_profile (login='jerry')
+    if profile is not None:
+        log.info(f"Retrieved fake user profile")
+    # print(profile)
+
+    profile["password"] = "yyyy"
+    result = users.update_user_profile(profile)
 
 if __name__ == "__main__":
     """This is just a hook so this file can be run standalone during development."""

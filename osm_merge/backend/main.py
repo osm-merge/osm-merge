@@ -151,8 +151,10 @@ class Egress(RouteAddrs):
 #
 # These are the public APIs
 #
-egress = Egress()
-users = EgressUsers()
+egress = Egress() # base class for FasAPI
+# base class for users database, which needs to already exist. It can be created
+# using admin.py.
+users = EgressUsers("users")
 
 @app.get("/", description="Load the two databases")
 # FIXME: the default database names are only for debugging!
@@ -171,7 +173,7 @@ async def get_default (osmdb: Annotated[str, Query()] = "colorado",
 
     return f"uri: {osmdb}, routedb: {routedb}"
 
-@app.post("/profile", description="Create a user profile")
+@app.post("/create_profile", description="Create a user profile.")
 async def create_profile(login,
                         fullname: str | None = None,
                         password: str | None = None,
@@ -179,22 +181,62 @@ async def create_profile(login,
                         street: str | None = None,
                         email: str | None = None,
                         phone: str | None = None,
-                            ):
-    # egress.create_user_profile (self):
+                             ):
+    profile = {
+        "fullname": fullname,
+        "login": login,
+        "password": password,
+        "housenumber": housenumber,
+        "street": street,
+        "email": email,
+        "phone": phone,
+        }
 
-    return {"user": account,
-            "fullname": fullname,
-            "login": login,
-            "password": password,
-            "housenumber": housenumber,
-            "street": street,
-            "email": email,
-            "phone": phone,
-            }
+    result = users.create_user_profile (profile)
+    if result:   
+        return profile
+    else:
+        return {"msg": f"User login {login} already exists!"}
 
-@app.post("/user", description="Get a user profile")
-async def get_user_data(account: Annotated[str, Query()] = "rob"):
-    return {"account": account}
+@app.post("/update_profile", description="Update a user profile. Only a Admin can access all of the data")
+async def update_profile (login,
+                        fullname: str | None = None,
+                        password: str | None = None,
+                        housenumber: str | None = None,
+                        street: str | None = None,
+                        email: str | None = None,
+                        phone: str | None = None,
+                             ):
+    profile = {
+        "fullname": fullname,
+        "login": login,
+        "password": password,
+        "housenumber": housenumber,
+        "street": street,
+        "email": email,
+        "phone": phone,
+        }
+
+    # FIXME: This is a hack for now till there is support for user types
+    admin = False
+    if not admin:
+        return {"msg": f"You don't have admin priviledges!"}
+
+    result = users.update_user_profile (profile)
+    if result:
+        return profile
+    else:
+        return {"msg": f"User login {login} already exists!"}
+
+@app.post("/get_profile", description="Get a user profile. Only a Admin can access all of the data")
+async def get_user_data (id, login: Annotated[str, Query()] = "test"):
+    profile = users.get_user_profile(id, login)
+    # FIXME: This is a hack for now till there is support for user types
+    admin = False
+    if not admin:
+        return {"fullname": profile["fullname"], "email": profile["email"]}
+    else:
+        return profile
 
 # @app.post("/aoi", description="Upload an AOI to reduce the data size")
 # async def apply_aoi(file: UploadFile = File(...)):
